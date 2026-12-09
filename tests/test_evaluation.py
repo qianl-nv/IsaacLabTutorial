@@ -8,6 +8,7 @@ import torch
 
 from isaaclab_rl import rsl_rl
 
+from isaaclab_tutorial.tasks.place_vial import registration
 from isaaclab_tutorial.utils import evaluation
 from isaaclab_tutorial.utils.evaluation import _install_episode_counter
 
@@ -49,8 +50,12 @@ class _FakeWrapper:
 
 
 def test_install_episode_counter_uses_the_acceptance_contract(monkeypatch):
-    monkeypatch.setattr(evaluation, "_install_episode_counter", lambda target: target)
-    assert evaluation.install_episode_counter() == evaluation.EVALUATION_EPISODES
+    installed_targets = []
+    monkeypatch.setattr(evaluation, "_install_episode_counter", installed_targets.append)
+    monkeypatch.setattr(registration, "register_vial_environment", lambda: ["agent.seed=42"])
+
+    assert evaluation.install_episode_counter() == ["agent.seed=42"]
+    assert installed_targets == [evaluation.EVALUATION_EPISODES]
     assert evaluation.DEFAULT_EVALUATION_EPISODES == 1024
 
 

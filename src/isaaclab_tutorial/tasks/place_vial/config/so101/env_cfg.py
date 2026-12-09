@@ -805,18 +805,27 @@ class SO101VialEnvCfg(ManagerBasedRLEnvCfg):
 
         The nominal task pins the vial to its workshop material and mass; sim2real keeps its physics randomization.
         """
-        from isaaclab_tutorial.utils import evaluation
-
         requested_num_envs = self.scene.num_envs
         super().play_mode()
-        if evaluation.EXACT_EVALUATION_ACTIVE:
-            self.scene.num_envs = min(requested_num_envs, evaluation.EVALUATION_EPISODES)
-        else:
-            self.scene.num_envs = min(self.scene.num_envs, 16)
-        self.events.reset_from_dataset.params["sequential"] = True
-        self.events.reset_from_dataset.params["phase_weights"] = CANONICAL_START
-        if not isinstance(self.events, Sim2RealEventsCfg):
-            self.events.vial_material.params.update(
-                static_friction_range=(0.7, 0.7), dynamic_friction_range=(0.7, 0.7), restitution_range=(0.0, 0.0)
-            )
-            self.events.vial_mass.params["mass_distribution_params"] = (0.020, 0.020)
+        configure_vial_playback(self, requested_num_envs)
+
+
+def configure_vial_playback(cfg, requested_num_envs: int, *, camera: bool = False) -> None:
+    """Keep the requested audit size or limit interactive playback to a small scene."""
+    from isaaclab_tutorial.utils import evaluation
+
+    if evaluation.EXACT_EVALUATION_ACTIVE:
+        cfg.scene.num_envs = min(requested_num_envs, evaluation.EVALUATION_EPISODES)
+    else:
+        cfg.scene.num_envs = min(cfg.scene.num_envs, 8 if camera else 16)
+    configure_vial_evaluation(cfg.events)
+
+
+def configure_vial_evaluation(events) -> None:
+    """Use ordered home resets and nominal workshop physics unless sim2real randomizes it."""
+    events.reset_from_dataset.params.update(sequential=True, phase_weights=CANONICAL_START)
+    if events.vial_material.mode == "startup":
+        events.vial_material.params.update(
+            static_friction_range=(0.7, 0.7), dynamic_friction_range=(0.7, 0.7), restitution_range=(0.0, 0.0)
+        )
+        events.vial_mass.params["mass_distribution_params"] = (0.020, 0.020)

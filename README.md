@@ -18,7 +18,9 @@ placement](https://isaac-sim.github.io/IsaacLab/v3.0.0/source/isaaclab/tutorial.
 
 ## Setup
 
-Linux x86-64 or Windows 11, Python 3.12, Git LFS, an NVIDIA GPU with a CUDA 13-compatible driver, and `uv`.
+Linux x86-64, Python 3.12, Git LFS, an NVIDIA GPU with a CUDA 13-compatible driver, and `uv`.
+This branch uses the Arena CLI and Isaac Sim 6.2. The uv lockfile pins Arena and the Isaac Lab commit
+recorded in Arena's submodule. [Arena #1877](https://github.com/isaac-sim/IsaacLab-Arena/pull/1877)
 
 Install [Git Large File Storage (Git LFS)](https://git-lfs.com/) on the machine
 where you'll clone the project. Git LFS is required for the repository's media
@@ -38,8 +40,6 @@ Clone the repository, initialize Git LFS for this checkout, and download the
 assets before installing Python dependencies. If you're following the course,
 use its pinned checkout commands, then run the Git LFS initialization and
 asset-download steps for that lesson.
-
-Every command below is a single line, so it runs unchanged in bash, PowerShell and Command Prompt.
 
 ```bash
 git clone https://github.com/isaac-sim/IsaacLabTutorial.git
@@ -97,6 +97,40 @@ uv run isaaclab zero_agent --task IsaacTutorial-Place-Vial-SO101 --num_envs 8 --
 Add `presets=sim2real` to either task to enable robot-transfer randomization. The physical randomization is
 identical in both tasks, so a teacher and its student train under the same physics. See
 [docs/SIM2REAL.md](docs/SIM2REAL.md).
+
+Both task IDs build the same Arena components through Isaac Lab's task registration
+callback and Arena's plugin registry. The state task uses joint and object state.
+The camera task uses the same scene and control interface, with its own wrist RGB
+and teacher/student observation groups.
+
+### Evaluate with Arena
+
+Run the included experiment from the repository root. It compares the workshop's
+nominal lighting with Arena's build-time light intensity variation. The zero-action
+policy checks environment construction, reset, and reporting without requiring a checkpoint.
+
+```bash
+uv run isaaclab arena evaluate --viz none --experiment-config config/so101_arena_evaluation.yaml
+```
+
+Open `index.html` in the output directory printed by Arena. The experiment records
+grasp, lift, insertion, and confirmed placement alongside the sampled lighting.
+
+To evaluate a policy trained with `isaaclab train`, copy the experiment YAML and
+replace `shared.policy` with the block below. Keep the checkpoint next to its
+training run's `params/agent.yaml`.
+
+```yaml
+policy:
+  type: rsl_rl
+  checkpoint_path: /absolute/path/to/training/run/model_799.pt
+```
+
+For a wrist-camera checkpoint, change `shared.environment.type` to
+`IsaacTutorial-Place-Vial-SO101-Camera` and set `enable_cameras: true` in the same
+environment block. With `--viz none`, add `--experience isaaclab.python.headless.kit`
+to use the lightweight Kit app alongside the task's Newton wrist-camera renderer.
+Set `sim2real: true` in the environment block to enable robot-transfer randomization.
 
 ### Train
 

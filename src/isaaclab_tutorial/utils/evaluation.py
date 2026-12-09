@@ -34,7 +34,10 @@ EXACT_EVALUATION_ACTIVE = False
 
 def install_episode_counter() -> list[str]:
     """Stop play after :data:`EVALUATION_EPISODES` deterministic canonical episodes and print the result."""
-    return _install_episode_counter(EVALUATION_EPISODES)
+    from isaaclab_tutorial.tasks.place_vial.registration import register_vial_environment
+
+    _install_episode_counter(EVALUATION_EPISODES)
+    return register_vial_environment()
 
 
 def _install_episode_counter(target: int) -> list[str]:

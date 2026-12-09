@@ -111,6 +111,15 @@ class placement_success(ManagerTermBase):
         return success
 
 
+class ArenaPlacementSuccess(placement_success):
+    """Publish Arena progress after updating the workshop's milestone state."""
+
+    def __call__(self, env):
+        success = super().__call__(env)
+        env.update_task_progress()
+        return success
+
+
 def vial_dropped(env: ManagerBasedRLEnv, height_above_robot: float = 0.004) -> torch.Tensor:
     """A vial that was lifted has fallen back to the desk."""
     robot_height = env.scene["robot"].data.root_link_pos_w.torch[:, 2]

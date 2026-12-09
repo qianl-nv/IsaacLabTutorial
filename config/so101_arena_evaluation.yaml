@@ -1,0 +1,22 @@
+name: so101_vial_placement
+
+shared:
+  environment:
+    type: IsaacTutorial-Place-Vial-SO101
+    evaluation_resets: true
+    track_progress: true
+  environment_builder:
+    num_envs: 1
+    env_spacing: 0.9
+  policy:
+    type: zero_action
+  rollout_limit:
+    num_episodes: 1
+
+runs:
+  nominal: {}
+  varied_lighting:
+    variations:
+      light.intensity.enabled: true
+      light.intensity.sampler_cfg.low: [150.0]
+      light.intensity.sampler_cfg.high: [450.0]

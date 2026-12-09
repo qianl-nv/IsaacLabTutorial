@@ -4,10 +4,15 @@ from types import SimpleNamespace
 
 import pytest
 import torch
+from isaaclab_arena.progress_tracking.progress_tracker import ProgressTracker
 
 from isaaclab.managers import TerminationTermCfg
 
-from isaaclab_tutorial.tasks.place_vial.mdp import observations, rewards, terminations
+import isaaclab_tutorial.tasks.place_vial.mdp.observations as observations
+import isaaclab_tutorial.tasks.place_vial.mdp.rewards as rewards
+import isaaclab_tutorial.tasks.place_vial.mdp.terminations as terminations
+from isaaclab_tutorial.tasks.place_vial.arena_environment import PlaceVialTask
+from isaaclab_tutorial.tasks.place_vial.config.so101.env_cfg import TerminationsCfg
 from isaaclab_tutorial.tasks.place_vial.mdp.geometry import RACK_HOLE_CENTERS
 
 
@@ -68,6 +73,42 @@ def test_every_hole_succeeds_only_after_ten_stable_released_steps(monkeypatch, r
     assert env._so101_terminal_hole.tolist() == [0, 1, 2, 3]
     term.reset(reset_ids)
     assert term.progress.stable_count.tolist() == [10, 0, 10, 10]
+
+
+@pytest.mark.parametrize("track_progress", [False, True])
+def test_arena_success_requires_all_milestones(monkeypatch, track_progress):
+    env = _environment(monkeypatch, [(0.060, 0.060, 0.031)] * 2)
+    env._so101_reset_grasped = torch.tensor([False, True])
+    env._so101_reset_lifted = torch.tensor([False, True])
+    term = terminations.ArenaPlacementSuccess(TerminationTermCfg(func=terminations.ArenaPlacementSuccess), env)
+    term.reset()
+    env.progress_tracker = None
+    if track_progress:
+        template = SimpleNamespace(episode_length_s=20.0, terminations=TerminationsCfg())
+        criteria = PlaceVialTask(template, track_progress).get_termination_cfg().success
+        env.progress_tracker = ProgressTracker(criteria, env.num_envs, env.device, env=env)
+
+        def update_task_progress():
+            env.progress_tracker.step(env, step_index=env.episode_length_buf)
+
+        env.update_task_progress = update_task_progress
+
+    for _ in range(9):
+        env.episode_length_buf += 1
+        assert not term(env).any()
+
+    if track_progress:
+        ungrasped, held = env.progress_tracker.get_state()
+        assert ungrasped.overall_score == pytest.approx(0.25)
+        assert held.overall_score == pytest.approx(0.75)
+        assert set(held.criteria_by_name) == {"grasped", "lifted", "inserted", "vial_seated"}
+
+    env.episode_length_buf += 1
+    success = term(env)
+    assert success.tolist() == [False, True]
+    assert term.progress.time_to_success.tolist() == [-1, 10]
+    if track_progress:
+        assert success.tolist() == [state.all_complete for state in env.progress_tracker.get_state()]
 
 
 def test_between_holes_outside_rack_and_on_rim_are_not_placements(monkeypatch):

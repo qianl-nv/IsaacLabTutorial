@@ -113,8 +113,12 @@ policy checks environment construction, reset, and reporting without requiring a
 uv run isaaclab arena evaluate --viz none --experiment-config config/so101_arena_evaluation.yaml
 ```
 
-Open `index.html` in the output directory printed by Arena. The experiment records
-grasp, lift, insertion, and confirmed placement alongside the sampled lighting.
+Open a run in `index.html` to see progress for each episode. Grasp, lift, insertion,
+and stable seating each count for 25%. Success requires all four, including ten
+consecutive steps with the vial upright, released, and stable in a rack hole.
+The same success rule applies in Lab training, where report snapshots are off
+by default. The raw results include the four criteria under
+`runs.<run>.rebuilds[].episodes[].progress.criteria_by_name`.
 
 To evaluate a policy trained with `isaaclab train`, copy the experiment YAML and
 replace `shared.policy` with the block below. Keep the checkpoint next to its

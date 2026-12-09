@@ -11,7 +11,6 @@ from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
 from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, ArenaEnvironmentFactory
 from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
 from isaaclab_arena.progress_tracking.completion_criteria import CompletionCriteria
-from isaaclab_arena.progress_tracking.tracked_event_cfg import TrackedEventCfg
 from isaaclab_arena.tasks.task_base import TaskBase
 from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.utils.cameras import make_camera_observation_cfg
@@ -128,26 +127,23 @@ class PlaceVialTask(TaskBase):
 
     def get_termination_cfg(self):
         terms = self.template.terminations
+        criteria = []
+        if self.track_progress:
+            criteria = [
+                CompletionCriteria(name="grasped", predicate_sequence=[_vial_grasped]),
+                CompletionCriteria(name="lifted", predicate_sequence=[_vial_lifted]),
+                CompletionCriteria(name="inserted", predicate_sequence=[_vial_inserted]),
+                CompletionCriteria(name="vial_seated", predicate_sequence=[_vial_seated]),
+            ]
         return TaskTerminationCfg(
             timeout_s=self.episode_length_s,
-            success=[CompletionCriteria(name="vial_seated", predicate_sequence=[_vial_seated])]
-            if self.track_progress
-            else [],
+            success=criteria,
             failures={
                 "vial_dropped": terms.vial_dropped,
                 "vial_out_of_bounds": terms.vial_out_of_bounds,
                 "unstable_robot": terms.unstable_robot,
             },
         )
-
-    def get_tracked_events(self):
-        if not self.track_progress:
-            return []
-        return [
-            TrackedEventCfg("grasped", [_vial_grasped]),
-            TrackedEventCfg("lifted", [_vial_lifted]),
-            TrackedEventCfg("inserted", [_vial_inserted]),
-        ]
 
     def get_mimic_env_cfg(self, arm_mode):
         raise NotImplementedError("The vial tutorial uses reinforcement learning and has no Mimic config.")
@@ -173,7 +169,7 @@ class PlaceVialEnvironmentCfg(ArenaEnvironmentCfg):
     """Enable workshop randomization for robot transfer."""
     evaluation_resets: bool = False
     """Use ordered home poses instead of the training curriculum."""
-    track_progress: bool = False
+    track_progress: bool = True
     """Record workshop milestones through Arena during evaluation."""
 
 
@@ -253,9 +249,7 @@ def _build_vial_environment(name: str, cfg: PlaceVialEnvironmentCfg, *, camera: 
 
         # Preserve the existing reset-aware milestone and success term. It is evaluated first so the
         # failure terms, the rewards, and Arena's progress recorder see the same step's measurements.
-        success_term = template.terminations.success
-        if cfg.track_progress:
-            success_term = success_term.replace(func=ArenaPlacementSuccess)
+        success_term = template.terminations.success.replace(func=ArenaPlacementSuccess)
         env_cfg.terminations = make_configclass(
             "VialTerminationsCfg",
             [

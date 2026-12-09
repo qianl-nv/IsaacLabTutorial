@@ -51,7 +51,8 @@ def register_vial_environment() -> list[str]:
     task = args.task.rsplit(":", 1)[-1]
     is_camera = task == CAMERA_TASK
     num_envs = args.num_envs if args.num_envs is not None else (1024 if is_camera else 4096)
-    arena_args = ["--task", task, "--num_envs", str(num_envs)]
+    # Keep per-step report snapshots off by default in Lab workflows with thousands of environments.
+    arena_args = ["--task", task, "--num_envs", str(num_envs), "--no-track_progress"]
     arena_args += ["--env_spacing", str(args.env_spacing if args.env_spacing is not None else 0.9)]
 
     backend = args.presets

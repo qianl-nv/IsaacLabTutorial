@@ -45,6 +45,8 @@ class PlacementProgress:
         inserted: torch.Tensor,
         seated: torch.Tensor,
         step: torch.Tensor,
+        *,
+        require_milestones: bool = False,
     ) -> torch.Tensor:
         """Latch milestones from the current physical state and return confirmed success."""
         self.grasp_count.copy_(torch.where(holding, self.grasp_count + 1, torch.zeros_like(self.grasp_count)))
@@ -52,7 +54,10 @@ class PlacementProgress:
         self.lifted |= cleared
         self.inserted |= inserted
         self.stable_count.copy_(torch.where(seated, self.stable_count + 1, torch.zeros_like(self.stable_count)))
-        newly_successful = ~self.success & (self.stable_count >= self.stable_steps)
+        placement_confirmed = self.stable_count >= self.stable_steps
+        if require_milestones:
+            placement_confirmed &= self.grasped & self.lifted & self.inserted
+        newly_successful = ~self.success & placement_confirmed
         self.time_to_success.copy_(torch.where(newly_successful, step, self.time_to_success))
         self.success |= newly_successful
         return self.success.clone()

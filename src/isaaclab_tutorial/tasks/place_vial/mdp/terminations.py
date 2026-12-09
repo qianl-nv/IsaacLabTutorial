@@ -43,6 +43,8 @@ class placement_success(ManagerTermBase):
     terminal statistics read by :mod:`isaaclab_tutorial.utils.evaluation`.
     """
 
+    require_milestones = False
+
     def __init__(self, cfg: TerminationTermCfg, env: ManagerBasedRLEnv):
         super().__init__(cfg, env)
         self.progress = placement_progress(env)
@@ -80,7 +82,12 @@ class placement_success(ManagerTermBase):
         self.max_rack_force = torch.maximum(self.max_rack_force, rack_force)
         self.progress.unsafe_rack_contact |= rack_force > HARD_RACK_IMPACT_FORCE
         success = self.progress.update(
-            holding, cleared, inserted, placed & upright & released & still, env.episode_length_buf
+            holding,
+            cleared,
+            inserted,
+            placed & upright & released & still,
+            env.episode_length_buf,
+            require_milestones=self.require_milestones,
         )
 
         log = env.extras.setdefault("log", {})
@@ -112,12 +119,17 @@ class placement_success(ManagerTermBase):
 
 
 class ArenaPlacementSuccess(placement_success):
-    """Publish Arena progress after updating the workshop's milestone state."""
+    """Require all workshop milestones and report the same success through Arena."""
+
+    require_milestones = True
 
     def __call__(self, env):
+        from isaaclab_arena.tasks.terminations import task_success_from_progress
+
         success = super().__call__(env)
-        env.update_task_progress()
-        return success
+        if env.progress_tracker is None:
+            return success
+        return task_success_from_progress(env)
 
 
 def vial_dropped(env: ManagerBasedRLEnv, height_above_robot: float = 0.004) -> torch.Tensor:
